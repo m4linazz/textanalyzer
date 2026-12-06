@@ -1,0 +1,64 @@
+import org.gradle.external.javadoc.JavadocMemberLevel
+
+plugins {
+    id 'application'
+}
+
+group = 'ru.coursework'
+version = '1.0'
+repositories { mavenCentral() }
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+application { mainClass = 'ru.coursework.analyzer.Main' }
+
+dependencies {
+    implementation 'org.apache.poi:poi-ooxml:5.5.1'
+    implementation 'org.apache.poi:poi-scratchpad:5.5.1'
+    implementation 'org.apache.pdfbox:pdfbox:3.0.8'
+    implementation 'org.apache.logging.log4j:log4j-api:2.24.3'
+    runtimeOnly 'org.apache.logging.log4j:log4j-core:2.24.3'
+    ['base', 'graphics', 'controls'].each { module ->
+        ['win', 'linux'].each { platform ->
+            implementation("org.openjfx:javafx-${module}:21.0.13.1:${platform}") { transitive = false }
+        }
+    }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+test { useJUnitPlatform() }
+
+javadoc {
+    destinationDir = file('docs/javadoc')
+    options.encoding = 'UTF-8'
+    options.charSet = 'UTF-8'
+    options.docEncoding = 'UTF-8'
+    options.memberLevel = JavadocMemberLevel.PRIVATE
+    options.addBooleanOption('Xdoclint:all,-missing', true)
+    options.addBooleanOption('quiet', true)
+}
+
+tasks.register('fatJar', Jar) {
+    dependsOn classes
+    archiveFileName = 'TextTopicAnalyzer.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest { attributes 'Main-Class': application.mainClass.get(), 'Multi-Release': 'true' }
+    from sourceSets.main.output
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'module-info.class', 'META-INF/versions/**/module-info.class'
+}
+tasks.register('prepareProject', Copy) {
+    dependsOn fatJar, javadoc, test
+    from tasks.named('fatJar')
+    into projectDir
+}
+assemble.dependsOn fatJar
