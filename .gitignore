@@ -1,0 +1,8 @@
+target/
+build/
+.gradle/
+logs/
+.idea/
+*.iml
+Статистика.txt
+График.png
